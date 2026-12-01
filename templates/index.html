@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Banknote Authentication — Gaussian Naive Bayes</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 2rem 1rem;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 1.25rem;
+    }
+    h1 { margin: 0 0 0.25rem; font-size: 1.6rem; color: #f8fafc; }
+    h2 { margin: 0 0 1rem; font-size: 1.15rem; color: #f8fafc; }
+    .subtitle { color: #94a3b8; margin: 0 0 1rem; font-size: 0.95rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .stat {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.75rem;
+    }
+    .stat-label { font-size: 0.78rem; color: #94a3b8; text-transform: uppercase; }
+    .stat-value { font-size: 1.2rem; font-weight: 700; color: #38bdf8; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.35rem;
+      color: #cbd5e1;
+      text-transform: capitalize;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 0.95rem;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+      margin-top: 1.2rem;
+    }
+    button {
+      padding: 0.65rem 1.1rem;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    .btn-primary { background: #3b82f6; color: #ffffff; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-secondary { background: #334155; color: #e2e8f0; }
+    .btn-secondary:hover { background: #475569; }
+    .result {
+      padding: 1rem 1.25rem;
+      border-radius: 10px;
+      margin-top: 1.2rem;
+      border: 1px solid;
+    }
+    .result-real { background: #052e16; border-color: #16a34a; color: #bbf7d0; }
+    .result-fake { background: #450a0a; border-color: #dc2626; color: #fecaca; }
+    .error {
+      background: #450a0a;
+      border: 1px solid #dc2626;
+      color: #fecaca;
+      padding: 0.85rem 1rem;
+      border-radius: 8px;
+      margin-top: 1rem;
+    }
+    pre {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.85rem;
+      overflow-x: auto;
+      font-size: 0.85rem;
+      color: #93c5fd;
+    }
+    ul { padding-left: 1.2rem; margin: 0.5rem 0 0; }
+    code { color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Banknote Authentication</h1>
+      <p class="subtitle">From-scratch Gaussian Naive Bayes model served via Flask API</p>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Test Accuracy</div>
+          <div class="stat-value">{{ "%.2f"|format(metrics.accuracy * 100) }}%</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">F1-Score (Fake)</div>
+          <div class="stat-value">{{ "%.2f"|format(metrics.f1_score * 100) }}%</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Train Rows</div>
+          <div class="stat-value">{{ dataset_info.train_rows }}</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Test Rows</div>
+          <div class="stat-value">{{ dataset_info.test_rows }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Predict a Banknote</h2>
+      <form method="POST" action="/">
+        <div class="grid">
+          {% for name in feature_names %}
+          <div>
+            <label for="{{ name }}">{{ name }}</label>
+            <input
+              id="{{ name }}"
+              name="{{ name }}"
+              type="number"
+              step="any"
+              required
+              placeholder="e.g. 1.25"
+              value="{{ form_values[name] }}"
+            />
+          </div>
+          {% endfor %}
+        </div>
+        <div class="actions">
+          <button type="submit" class="btn-primary">Predict</button>
+          <button type="button" class="btn-secondary" onclick="fillSample(3.6216, 8.6661, -2.8073, -0.44699)">
+            Fill Real Example
+          </button>
+          <button type="button" class="btn-secondary" onclick="fillSample(-2.5526, -7.3625, 6.9259, -0.66811)">
+            Fill Fake Example
+          </button>
+        </div>
+      </form>
+
+      {% if error %}
+      <div class="error">{{ error }}</div>
+      {% endif %}
+
+      {% if result %}
+      <div class="result {{ 'result-real' if result.prediction == 0 else 'result-fake' }}">
+        <strong>Prediction: {{ result.label }} (class {{ result.prediction }})</strong><br />
+        Confidence: {{ "%.2f"|format(result.confidence * 100) }}% &nbsp;|&nbsp;
+        P(Real): {{ "%.4f"|format(result.probabilities.real_0) }} &nbsp;|&nbsp;
+        P(Fake): {{ "%.4f"|format(result.probabilities.fake_1) }}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>REST API Endpoints</h2>
+      <ul>
+        <li><code>GET /</code> — Interactive web form</li>
+        <li><code>GET /health</code> — Service health &amp; accuracy</li>
+        <li><code>GET /model-info</code> — Learned means, variances, priors &amp; test metrics</li>
+        <li><code>POST /predict</code> — JSON prediction (single or batch)</li>
+      </ul>
+      <pre>curl -X POST http://127.0.0.1:5000/predict \
+  -H "Content-Type: application/json" \
+  -d '{"variance": 3.6216, "skewness": 8.6661, "curtosis": -2.8073, "entropy": -0.44699}'</pre>
+    </div>
+  </div>
+
+  <script>
+    function fillSample(v, s, c, e) {
+      document.getElementById("variance").value = v;
+      document.getElementById("skewness").value = s;
+      document.getElementById("curtosis").value = c;
+      document.getElementById("entropy").value = e;
+    }
+  </script>
+</body>
+</html>
